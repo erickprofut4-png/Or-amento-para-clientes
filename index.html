@@ -1,0 +1,861 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vitrine de Eventos — Calculadora de Orçamento</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Oculta setas padrão de inputs numéricos */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+
+        /* Configuração limpa para impressão / Salvar em PDF */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #proposal-modal, #proposal-modal * {
+                visibility: visible;
+            }
+            #proposal-modal {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 0 !important;
+                margin: 0 !important;
+                background: #ffffff !important;
+            }
+            #proposal-card {
+                box-shadow: none !important;
+                border: none !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col selection:bg-indigo-600 selection:text-white">
+
+    <!-- Toast de Notificações -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Cabeçalho Principal -->
+    <header class="bg-white border-b border-slate-200/90 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <!-- Marca -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-sm">
+                    <i data-lucide="sparkles" class="w-5 h-5 text-indigo-400"></i>
+                </div>
+                <div>
+                    <h1 class="font-display text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight leading-none">
+                        Vitrine de Eventos
+                    </h1>
+                    <p class="text-xs text-slate-500 mt-0.5 hidden sm:block">Orçamento & Fechamento Rápido</p>
+                </div>
+            </div>
+
+            <!-- Ações do Cabeçalho -->
+            <div class="flex items-center gap-2 sm:gap-2.5">
+                <button type="button" onclick="openResetModal()"
+                    class="px-3 py-2 text-xs sm:text-sm font-semibold text-slate-600 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 rounded-xl transition flex items-center gap-1.5">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    <span>Limpar Tudo</span>
+                </button>
+
+                <button type="button" onclick="openProposalModal()"
+                    class="px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] rounded-xl shadow-sm shadow-indigo-600/20 transition flex items-center gap-1.5">
+                    <i data-lucide="file-text" class="w-4 h-4"></i>
+                    <span>Ver Proposta</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Área Principal -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+
+            <!-- Coluna Esquerda: Dados do Evento e Serviços (7 Colunas) -->
+            <div class="lg:col-span-7 space-y-6">
+
+                <!-- Card 1: Dados do Cliente & Evento -->
+                <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="font-display text-base font-bold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="calendar" class="w-4 h-4 text-indigo-600"></i>
+                            Dados do Evento
+                        </h2>
+                        <span id="autosave-badge" class="text-[11px] font-medium text-slate-400 flex items-center gap-1.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                            Rascunho automático
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="client-name" class="block text-xs font-semibold text-slate-600 mb-1.5">Nome do Cliente</label>
+                            <input type="text" id="client-name" value="" placeholder="Ex: Ana Paula" oninput="handleFieldChange()"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition">
+                        </div>
+
+                        <div>
+                            <label for="event-type" class="block text-xs font-semibold text-slate-600 mb-1.5">Tipo / Nome do Evento</label>
+                            <input type="text" id="event-type" value="" placeholder="Ex: Aniversário, Churrasco, Confraternização" oninput="handleFieldChange()"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition">
+                        </div>
+
+                        <div>
+                            <label for="event-date" class="block text-xs font-semibold text-slate-600 mb-1.5">Data do Evento</label>
+                            <input type="date" id="event-date" value="" oninput="handleFieldChange()"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition">
+                        </div>
+
+                        <div>
+                            <label for="event-notes" class="block text-xs font-semibold text-slate-600 mb-1.5">Local / Observação rápida <span class="text-slate-400 font-normal">(opcional)</span></label>
+                            <input type="text" id="event-notes" value="" placeholder="Ex: Salão do condomínio, 19h às 00h" oninput="handleFieldChange()"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Card 2: Adicionar Serviço / Item -->
+                <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-6">
+                    <h2 class="font-display text-base font-bold text-slate-900 flex items-center gap-2 mb-4">
+                        <i data-lucide="plus-circle" class="w-4 h-4 text-indigo-600"></i>
+                        Adicionar Serviço / Item
+                    </h2>
+
+                    <form id="add-service-form" onsubmit="addService(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                        <!-- Categoria (Somente Drinks, Entretenimento, Mídia) -->
+                        <div class="sm:col-span-4">
+                            <label for="service-category" class="block text-xs font-semibold text-slate-600 mb-1.5">Categoria</label>
+                            <select id="service-category"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition">
+                                <option value="Drinks">Drinks</option>
+                                <option value="Entretenimento">Entretenimento</option>
+                                <option value="Mídia">Mídia</option>
+                            </select>
+                        </div>
+
+                        <!-- Descrição -->
+                        <div class="sm:col-span-5">
+                            <label for="service-name" class="block text-xs font-semibold text-slate-600 mb-1.5">Descrição do Serviço</label>
+                            <input type="text" id="service-name" value="" required placeholder="Ex: Bar de Drinks, DJ, Fotógrafo..."
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition">
+                        </div>
+
+                        <!-- Valor (R$) -->
+                        <div class="sm:col-span-3">
+                            <label for="service-price" class="block text-xs font-semibold text-slate-600 mb-1.5">Valor (R$)</label>
+                            <div class="relative">
+                                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">R$</span>
+                                <input type="number" id="service-price" value="" min="0" step="0.01" placeholder="0,00"
+                                    class="w-full pl-8 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition">
+                            </div>
+                        </div>
+
+                        <!-- Botão Adicionar -->
+                        <div class="sm:col-span-12 pt-1">
+                            <button type="submit"
+                                class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white text-sm font-semibold rounded-xl transition flex items-center justify-center gap-2 shadow-sm">
+                                <i data-lucide="plus" class="w-4 h-4"></i>
+                                <span>Adicionar</span>
+                            </button>
+                        </div>
+                    </form>
+                </section>
+
+                <!-- Card 3: Lista de Serviços Adicionados -->
+                <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+                    <div class="px-5 sm:px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <h2 class="font-display text-base font-bold text-slate-900">Serviços Selecionados</h2>
+                            <span id="items-count-badge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">0</span>
+                        </div>
+                        <span class="text-xs text-slate-400 hidden sm:inline">Clique no nome ou valor para editar</span>
+                    </div>
+
+                    <div id="services-list-container">
+                        <!-- Renderizado via JavaScript -->
+                    </div>
+                </section>
+
+            </div>
+
+            <!-- Coluna Direita: Card Escuro de Fechamento & Preço Final Livre (5 Colunas) -->
+            <div class="lg:col-span-5 lg:sticky lg:top-24">
+                <section class="bg-slate-900 text-white rounded-2xl shadow-xl shadow-slate-900/15 border border-slate-800 overflow-hidden">
+                    
+                    <!-- Topo do Card Escuro -->
+                    <div class="p-6 sm:p-7 border-b border-slate-800/90">
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-xs font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-1.5">
+                                <i data-lucide="wallet" class="w-4 h-4"></i>
+                                Fechamento do Orçamento
+                            </span>
+                            <span id="sync-status-pill" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                Sincronizado
+                            </span>
+                        </div>
+
+                        <!-- Soma dos Serviços -->
+                        <div class="flex items-center justify-between py-2.5 px-3.5 rounded-xl bg-slate-800/60 border border-slate-800 mb-5">
+                            <span class="text-xs sm:text-sm text-slate-300 font-medium">Soma dos Serviços</span>
+                            <span id="subtotal-display" class="text-sm sm:text-base font-bold text-white">R$ 0,00</span>
+                        </div>
+
+                        <!-- Campo Principal: Preço Final Cobrado (Livre para edição) -->
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <label for="final-price-input" class="text-xs font-bold uppercase tracking-wider text-slate-300">
+                                    Preço Final Cobrado (R$)
+                                </label>
+                                <button type="button" id="sync-price-btn" onclick="syncFinalPriceWithSum()"
+                                    class="hidden text-xs font-semibold text-indigo-400 hover:text-indigo-300 underline flex items-center gap-1 transition">
+                                    <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                                    Sincronizar com soma
+                                </button>
+                            </div>
+
+                            <div class="flex items-center bg-slate-950/80 border-2 border-slate-700 focus-within:border-indigo-500 rounded-2xl px-4 py-3 transition">
+                                <span class="text-xl sm:text-2xl font-bold text-slate-500 mr-2.5 select-none">R$</span>
+                                <input type="number" id="final-price-input" value="" min="0" step="0.01" placeholder="0,00"
+                                    oninput="handleFinalPriceInput(this.value)"
+                                    class="w-full bg-transparent font-display text-2xl sm:text-3xl font-extrabold text-white placeholder:text-slate-600 focus:outline-none">
+                            </div>
+
+                            <div class="mt-2.5 flex items-center justify-between text-xs text-slate-400">
+                                <span>Valor final formatado:</span>
+                                <span id="formatted-final-display" class="font-bold text-emerald-400 text-sm">R$ 0,00</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Opções e Botões de Ação -->
+                    <div class="p-6 sm:p-7 space-y-4 bg-slate-900">
+                        <!-- Toggle: Ocultar valores individuais na proposta/WhatsApp -->
+                        <label class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-800/50 border border-slate-800 cursor-pointer hover:bg-slate-800/80 transition">
+                            <div>
+                                <span class="block text-xs font-semibold text-slate-200">Ocultar valores individuais</span>
+                                <span class="block text-[11px] text-slate-400">Mostra apenas os itens e o valor final fechado</span>
+                            </div>
+                            <input type="checkbox" id="hide-item-prices" onchange="handleFieldChange()"
+                                class="w-4 h-4 rounded accent-indigo-500 cursor-pointer">
+                        </label>
+
+                        <!-- Botão Principal: Copiar Resumo p/ WhatsApp -->
+                        <button type="button" onclick="copyWhatsAppSummary()"
+                            class="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-bold text-sm rounded-xl shadow-lg shadow-emerald-950/40 transition flex items-center justify-center gap-2">
+                            <i data-lucide="message-circle" class="w-4 h-4"></i>
+                            <span>Copiar Resumo p/ WhatsApp</span>
+                        </button>
+
+                        <!-- Botão Secundário: Gerar Proposta Limpa -->
+                        <button type="button" onclick="openProposalModal()"
+                            class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white font-semibold text-sm rounded-xl transition flex items-center justify-center gap-2">
+                            <i data-lucide="file-check-2" class="w-4 h-4"></i>
+                            <span>Gerar Proposta Limpa</span>
+                        </button>
+                    </div>
+                </section>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Modal: Proposta Limpa para Cliente (PDF / Impressão) -->
+    <div id="proposal-modal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm overflow-y-auto p-4 sm:p-6 flex items-start justify-center">
+        <div id="proposal-card" class="bg-white text-slate-900 w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 my-4 overflow-hidden">
+            
+            <!-- Barra Superior do Modal (Não aparece na impressão) -->
+            <div class="no-print bg-slate-100 px-6 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Visualização da Proposta</span>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="copyWhatsAppSummary()"
+                        class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        <span>WhatsApp</span>
+                    </button>
+                    <button type="button" onclick="window.print()"
+                        class="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition">
+                        <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                        <span>Imprimir / PDF</span>
+                    </button>
+                    <button type="button" onclick="closeProposalModal()"
+                        class="p-1.5 text-slate-500 hover:text-slate-900 hover:bg-slate-200 rounded-lg transition" title="Fechar">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Documento Comercial -->
+            <div id="proposal-body" class="p-6 sm:p-10 space-y-6">
+                <!-- Preenchido dinamicamente -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmação para Limpar Tudo -->
+    <div id="reset-modal" class="fixed inset-0 z-50 hidden bg-slate-950/70 backdrop-blur-sm p-4 flex items-center justify-center">
+        <div class="bg-white max-w-sm w-full rounded-2xl p-6 shadow-xl border border-slate-200">
+            <div class="flex items-center gap-3 mb-3">
+                <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="trash-2" class="w-5 h-5"></i>
+                </div>
+                <h3 class="font-display text-lg font-bold text-slate-900">Limpar orçamento?</h3>
+            </div>
+            <p class="text-sm text-slate-600 mb-6">
+                Todos os dados do cliente, serviços e valores serão apagados para você iniciar um orçamento do zero.
+            </p>
+            <div class="flex justify-end gap-2.5">
+                <button type="button" onclick="closeResetModal()"
+                    class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">
+                    Cancelar
+                </button>
+                <button type="button" onclick="resetAllData()"
+                    class="px-4 py-2 text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition">
+                    Sim, zerar tudo
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Chave exclusiva para armazenamento local
+        const STORAGE_KEY = 'vitrine_eventos_v4_clean';
+
+        // Estado inicial 100% limpo e zerado
+        function getEmptyState() {
+            return {
+                clientName: '',
+                eventType: '',
+                eventDate: '',
+                eventNotes: '',
+                items: [],
+                customFinalPrice: null, // null = segue automaticamente a soma dos itens
+                hideItemPrices: false
+            };
+        }
+
+        let state = getEmptyState();
+
+        // Configuração visual das 3 categorias permitidas
+        const CATEGORY_STYLES = {
+            'Drinks': {
+                badge: 'bg-amber-50 text-amber-700 border-amber-200/80',
+                dot: 'bg-amber-500'
+            },
+            'Entretenimento': {
+                badge: 'bg-indigo-50 text-indigo-700 border-indigo-200/80',
+                dot: 'bg-indigo-500'
+            },
+            'Mídia': {
+                badge: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+                dot: 'bg-emerald-500'
+            }
+        };
+
+        // Formatador de moeda BRL
+        function formatCurrency(value) {
+            const num = Number(value) || 0;
+            return num.toLocaleString('pt-BR', {
+                style: 'currency',
+                currency: 'BRL'
+            });
+        }
+
+        // Inicialização ao carregar a página
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            syncFormWithState();
+            renderAll();
+        });
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    const validCategories = ['Drinks', 'Entretenimento', 'Mídia'];
+                    state = {
+                        clientName: parsed.clientName || '',
+                        eventType: parsed.eventType || '',
+                        eventDate: parsed.eventDate || '',
+                        eventNotes: parsed.eventNotes || '',
+                        items: Array.isArray(parsed.items)
+                            ? parsed.items.filter(item => validCategories.includes(item.category))
+                            : [],
+                        customFinalPrice: (parsed.customFinalPrice !== undefined && parsed.customFinalPrice !== null)
+                            ? Number(parsed.customFinalPrice)
+                            : null,
+                        hideItemPrices: Boolean(parsed.hideItemPrices)
+                    };
+                } else {
+                    state = getEmptyState();
+                }
+            } catch (err) {
+                state = getEmptyState();
+            }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (err) {
+                // Ignora erro caso storage esteja bloqueado
+            }
+        }
+
+        function syncFormWithState() {
+            document.getElementById('client-name').value = state.clientName;
+            document.getElementById('event-type').value = state.eventType;
+            document.getElementById('event-date').value = state.eventDate;
+            document.getElementById('event-notes').value = state.eventNotes;
+            document.getElementById('hide-item-prices').checked = state.hideItemPrices;
+        }
+
+        // Atualiza dados textuais do evento
+        function handleFieldChange() {
+            state.clientName = document.getElementById('client-name').value;
+            state.eventType = document.getElementById('event-type').value;
+            state.eventDate = document.getElementById('event-date').value;
+            state.eventNotes = document.getElementById('event-notes').value;
+            state.hideItemPrices = document.getElementById('hide-item-prices').checked;
+            saveState();
+        }
+
+        // Adiciona novo serviço sem quantidade
+        function addService(event) {
+            event.preventDefault();
+            const category = document.getElementById('service-category').value;
+            const nameInput = document.getElementById('service-name');
+            const priceInput = document.getElementById('service-price');
+
+            const name = nameInput.value.trim();
+            if (!name) return;
+
+            const rawPrice = parseFloat(priceInput.value);
+            const price = !isNaN(rawPrice) && rawPrice >= 0 ? rawPrice : 0;
+
+            state.items.push({
+                id: Date.now() + Math.floor(Math.random() * 1000),
+                category,
+                name,
+                price
+            });
+
+            // Limpa inputs após adicionar
+            nameInput.value = '';
+            priceInput.value = '';
+            nameInput.focus();
+
+            saveState();
+            renderAll();
+            showToast('Serviço adicionado!');
+        }
+
+        // Edição inline do nome ou valor de um item
+        function updateItemField(id, field, value) {
+            const item = state.items.find(i => i.id === id);
+            if (!item) return;
+
+            if (field === 'name') {
+                const trimmed = value.trim();
+                if (trimmed) {
+                    item.name = trimmed;
+                }
+            } else if (field === 'price') {
+                const parsed = parseFloat(value);
+                item.price = !isNaN(parsed) && parsed >= 0 ? parsed : 0;
+            }
+
+            saveState();
+            renderSummary();
+        }
+
+        // Remove um item da lista
+        function removeService(id) {
+            state.items = state.items.filter(i => i.id !== id);
+            saveState();
+            renderAll();
+            showToast('Item removido.', 'neutral');
+        }
+
+        // Calcula a soma dos serviços
+        function getServicesSum() {
+            return state.items.reduce((acc, item) => acc + (Number(item.price) || 0), 0);
+        }
+
+        // Retorna o preço final vigente (personalizado ou soma automática)
+        function getEffectiveFinalPrice() {
+            const sum = getServicesSum();
+            return state.customFinalPrice !== null ? state.customFinalPrice : sum;
+        }
+
+        // Quando o usuário digita livremente no campo Preço Final Cobrado
+        function handleFinalPriceInput(rawValue) {
+            if (rawValue === '' || rawValue === null) {
+                state.customFinalPrice = null;
+            } else {
+                const parsed = parseFloat(rawValue);
+                state.customFinalPrice = !isNaN(parsed) && parsed >= 0 ? parsed : 0;
+            }
+            saveState();
+            updateFinalPriceUIOnly();
+        }
+
+        // Sincroniza o preço final de volta com a soma dos serviços
+        function syncFinalPriceWithSum() {
+            state.customFinalPrice = null;
+            saveState();
+            renderSummary();
+            showToast('Preço final sincronizado com a soma.');
+        }
+
+        function renderAll() {
+            renderServicesList();
+            renderSummary();
+            lucide.createIcons();
+        }
+
+        // Renderiza a lista de serviços ou estado vazio
+        function renderServicesList() {
+            const container = document.getElementById('services-list-container');
+            const countBadge = document.getElementById('items-count-badge');
+            countBadge.textContent = state.items.length;
+
+            if (state.items.length === 0) {
+                container.innerHTML = `
+                    <div class="p-10 text-center">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                            <i data-lucide="layers" class="w-6 h-6"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-slate-700">Nenhum serviço adicionado ainda</p>
+                        <p class="text-xs text-slate-400 mt-1">Escolha uma categoria acima e adicione os itens do orçamento.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = `
+                <div class="divide-y divide-slate-100">
+                    ${state.items.map(item => {
+                        const style = CATEGORY_STYLES[item.category] || CATEGORY_STYLES['Drinks'];
+                        const safeName = item.name.replace(/"/g, '&quot;');
+                        const displayPrice = item.price > 0 ? item.price : '';
+
+                        return `
+                            <div class="p-4 sm:px-6 hover:bg-slate-50/80 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="flex items-center gap-3 flex-1 min-w-0">
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border shrink-0 ${style.badge}">
+                                        <span class="w-1.5 h-1.5 rounded-full ${style.dot}"></span>
+                                        ${item.category}
+                                    </span>
+                                    <input type="text" value="${safeName}"
+                                        onchange="updateItemField(${item.id}, 'name', this.value)"
+                                        class="w-full text-sm font-medium text-slate-800 bg-transparent border-b border-transparent hover:border-slate-300 focus:border-indigo-500 focus:outline-none py-0.5 transition">
+                                </div>
+
+                                <div class="flex items-center justify-end gap-2.5 shrink-0">
+                                    <div class="relative w-32">
+                                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400">R$</span>
+                                        <input type="number" min="0" step="0.01" value="${displayPrice}" placeholder="0,00"
+                                            oninput="updateItemField(${item.id}, 'price', this.value)"
+                                            class="w-full pl-8 pr-3 py-1.5 text-sm font-bold text-right text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-indigo-500 transition">
+                                    </div>
+                                    <button type="button" onclick="removeService(${item.id})"
+                                        class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition"
+                                        title="Remover item">
+                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        // Atualiza o card escuro de resumo e o campo de Preço Final
+        function renderSummary() {
+            const sum = getServicesSum();
+            const finalPrice = getEffectiveFinalPrice();
+            const finalInput = document.getElementById('final-price-input');
+
+            document.getElementById('subtotal-display').textContent = formatCurrency(sum);
+
+            // Se tudo estiver zerado e sem valor personalizado, deixa o input vazio com placeholder 0,00
+            if (state.customFinalPrice === null) {
+                finalInput.value = sum > 0 ? sum.toFixed(2) : '';
+            } else {
+                finalInput.value = state.customFinalPrice > 0 ? state.customFinalPrice : (state.customFinalPrice === 0 ? '0' : '');
+            }
+
+            updateFinalPriceUIOnly();
+        }
+
+        // Atualiza indicadores visuais do Preço Final sem sobrescrever o input enquanto o usuário digita
+        function updateFinalPriceUIOnly() {
+            const sum = getServicesSum();
+            const finalPrice = getEffectiveFinalPrice();
+            const isCustom = state.customFinalPrice !== null && Math.abs(state.customFinalPrice - sum) > 0.009;
+
+            document.getElementById('formatted-final-display').textContent = formatCurrency(finalPrice);
+
+            const syncBtn = document.getElementById('sync-price-btn');
+            const pill = document.getElementById('sync-status-pill');
+
+            if (isCustom) {
+                syncBtn.classList.remove('hidden');
+                pill.textContent = 'Valor Fechado';
+                pill.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/20';
+            } else {
+                syncBtn.classList.add('hidden');
+                pill.textContent = 'Sincronizado';
+                pill.className = 'text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20';
+            }
+
+            lucide.createIcons();
+        }
+
+        // Formata data YYYY-MM-DD para DD/MM/AAAA
+        function formatDateBR(dateStr) {
+            if (!dateStr) return '';
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+
+        // Copia mensagem formatada para o WhatsApp
+        function copyWhatsAppSummary() {
+            const finalPrice = getEffectiveFinalPrice();
+            const client = state.clientName.trim();
+            const eventTitle = state.eventType.trim();
+            const dateBR = formatDateBR(state.eventDate);
+            const notes = state.eventNotes.trim();
+            const hidePrices = state.hideItemPrices;
+
+            let lines = [];
+            lines.push(`✨ *VITRINE DE EVENTOS — ORÇAMENTO*`);
+            lines.push(``);
+
+            if (client) lines.push(`👤 *Cliente:* ${client}`);
+            if (eventTitle) lines.push(`🎉 *Evento:* ${eventTitle}`);
+            if (dateBR) lines.push(`📅 *Data:* ${dateBR}`);
+            if (notes) lines.push(`📍 *Local / Obs:* ${notes}`);
+
+            if (client || eventTitle || dateBR || notes) {
+                lines.push(``);
+            }
+
+            if (state.items.length > 0) {
+                lines.push(`📋 *Serviços Inclusos:*`);
+                const categoriesOrder = ['Drinks', 'Entretenimento', 'Mídia'];
+
+                categoriesOrder.forEach(cat => {
+                    const catItems = state.items.filter(i => i.category === cat);
+                    if (catItems.length > 0) {
+                        lines.push(`\n*${cat}*`);
+                        catItems.forEach(item => {
+                            if (!hidePrices && item.price > 0) {
+                                lines.push(`• ${item.name} — ${formatCurrency(item.price)}`);
+                            } else {
+                                lines.push(`• ${item.name}`);
+                            }
+                        });
+                    }
+                });
+                lines.push(``);
+            }
+
+            lines.push(`💰 *Valor Final: ${formatCurrency(finalPrice)}*`);
+            lines.push(``);
+            lines.push(`_Orçamento elaborado por Vitrine de Eventos._`);
+
+            const text = lines.join('\n');
+
+            // Copia usando textarea + execCommand para máxima compatibilidade
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+
+            try {
+                document.execCommand('copy');
+                showToast('Resumo copiado para o WhatsApp!');
+            } catch (err) {
+                showToast('Não foi possível copiar o texto.', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // Abre modal com documento comercial limpo
+        function openProposalModal() {
+            const finalPrice = getEffectiveFinalPrice();
+            const client = state.clientName.trim() || 'Cliente';
+            const eventTitle = state.eventType.trim() || 'Orçamento de Evento';
+            const dateBR = formatDateBR(state.eventDate) || 'A definir';
+            const notes = state.eventNotes.trim();
+            const hidePrices = state.hideItemPrices;
+
+            const categoriesOrder = ['Drinks', 'Entretenimento', 'Mídia'];
+            let servicesHTML = '';
+
+            if (state.items.length === 0) {
+                servicesHTML = `<p class="text-sm text-slate-400 italic py-4">Nenhum serviço especificado na lista.</p>`;
+            } else {
+                servicesHTML = categoriesOrder.map(cat => {
+                    const catItems = state.items.filter(i => i.category === cat);
+                    if (catItems.length === 0) return '';
+
+                    return `
+                        <div class="border border-slate-200 rounded-xl overflow-hidden">
+                            <div class="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wider text-slate-700">${cat}</span>
+                            </div>
+                            <ul class="divide-y divide-slate-100">
+                                ${catItems.map(item => `
+                                    <li class="px-4 py-3 flex items-center justify-between gap-4 text-sm">
+                                        <span class="font-medium text-slate-800">${item.name}</span>
+                                        ${!hidePrices && item.price > 0
+                                            ? `<span class="font-semibold text-slate-700 whitespace-nowrap">${formatCurrency(item.price)}</span>`
+                                            : `<span class="text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">Incluso</span>`
+                                        }
+                                    </li>
+                                `).join('')}
+                            </ul>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            document.getElementById('proposal-body').innerHTML = `
+                <!-- Cabeçalho da Proposta -->
+                <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-slate-200 pb-6">
+                    <div>
+                        <div class="inline-flex items-center gap-2 text-indigo-600 font-display font-extrabold text-lg tracking-tight mb-1">
+                            <span>Vitrine de Eventos</span>
+                        </div>
+                        <h2 class="font-display text-2xl font-extrabold text-slate-900">${eventTitle}</h2>
+                        <p class="text-sm text-slate-600 mt-1">Proposta preparada para <strong class="text-slate-900">${client}</strong></p>
+                    </div>
+                    <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5 text-xs space-y-1.5 sm:text-right shrink-0">
+                        <p class="text-slate-500">Data do Evento: <strong class="text-slate-900">${dateBR}</strong></p>
+                        <p class="text-slate-500">Emissão: <strong class="text-slate-900">${new Date().toLocaleDateString('pt-BR')}</strong></p>
+                        ${notes ? `<p class="text-slate-500">Obs: <strong class="text-slate-800">${notes}</strong></p>` : ''}
+                    </div>
+                </div>
+
+                <!-- Lista de Serviços -->
+                <div class="space-y-3">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Escopo & Serviços Contratados</h3>
+                    <div class="space-y-3">
+                        ${servicesHTML}
+                    </div>
+                </div>
+
+                <!-- Total Fechado -->
+                <div class="bg-slate-900 text-white rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-indigo-400 block">Investimento Total</span>
+                        <span class="text-xs text-slate-400">Valor final acordado para o pacote</span>
+                    </div>
+                    <div class="font-display text-3xl font-extrabold text-white">
+                        ${formatCurrency(finalPrice)}
+                    </div>
+                </div>
+
+                <p class="text-[11px] text-slate-400 text-center pt-1">
+                    Vitrine de Eventos • Orçamento sujeito à confirmação de data.
+                </p>
+            `;
+
+            document.getElementById('proposal-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeProposalModal() {
+            document.getElementById('proposal-modal').classList.add('hidden');
+        }
+
+        // Modal de Limpar Tudo
+        function openResetModal() {
+            document.getElementById('reset-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeResetModal() {
+            document.getElementById('reset-modal').classList.add('hidden');
+        }
+
+        function resetAllData() {
+            state = getEmptyState();
+            localStorage.removeItem(STORAGE_KEY);
+            syncFormWithState();
+            renderAll();
+            closeResetModal();
+            showToast('Tudo limpo! Pronto para um novo orçamento.');
+        }
+
+        // Toast flutuante
+        function showToast(message, variant = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = variant === 'error'
+                ? 'bg-rose-600'
+                : (variant === 'neutral' ? 'bg-slate-800' : 'bg-emerald-600');
+
+            toast.className = `${bgClass} text-white px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all duration-300 translate-y-2 opacity-0`;
+            toast.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 2600);
+        }
+    </script>
+</body>
+</html>
+```
